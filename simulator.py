@@ -81,7 +81,7 @@ def simulate_race(selected_names):
     # turn 3, so racers ignore it in turns 1-2.
     abb_pad             = 2
     abb_active          = False
-    abb_has_met_racers  = False   # gate for the separation check
+
     abbowser_teleported = False
 
     # Stacks: pad → list[entity], index 0 = bottom, −1 = top
@@ -362,6 +362,16 @@ def simulate_race(selected_names):
             if move_entity(entity, total_moves):
                 break
 
+            # Abbowser teleport check — fires after ANY entity's move.
+            # If Abbowser's pad is strictly less than every racer's pad it has
+            # passed all of them going CCW and resets to pad 2.
+            if abb_active and not winner:
+                if abb_pad < min(pad[n] for n in selected_names):
+                    remove_from('Abbowser', abb_pad)
+                    abb_pad = 2
+                    stacks[2].insert(0, 'Abbowser')
+                    abbowser_teleported = True
+
             # 3e. Post-action skill checks
 
             # Cartethyia: last-place activation check.
@@ -421,27 +431,7 @@ def simulate_race(selected_names):
 
         # ── Step 4: Post-round checks ─────────────────────────────────────────
 
-        if abb_active:
-            if not abb_has_met_racers:
-                if any(pad[n] == abb_pad for n in selected_names):
-                    abb_has_met_racers = True
 
-            if abb_has_met_racers:
-                racer_on_abb = any(pad[n] == abb_pad for n in selected_names)
-                if not racer_on_abb:
-                    # CCW arc from Abbowser to each racer = (abb_pad - racer_pad) % 32.
-                    # > 16 means the racer is more than half the track ahead (CW),
-                    # so Abbowser cannot catch them going CCW.
-                    separated = all(
-                        (abb_pad - pad[n]) % 32 > 16
-                        for n in selected_names
-                    )
-                    if separated:
-                        remove_from('Abbowser', abb_pad)
-                        abb_pad = 2
-                        stacks[2].insert(0, 'Abbowser')
-                        abbowser_teleported = True
-                        abb_has_met_racers  = False
 
     return None, MAX_TURNS, abbowser_teleported
 
